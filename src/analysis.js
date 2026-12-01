@@ -1,4 +1,5 @@
 // 解析與分析（純函式，可測試）
+import { normalizeUnit, catLabelOf } from './curriculum.js';
 export const HEAD = ['題號','題目','正確答案','詳解','學習內容','題型','選項','答對率'];
 const ALIAS = { '題號':['題號','id','no'], '題目':['題目','question'], '正確答案':['正確答案','答案','answer'], '詳解':['詳解','解析','explain'], '學習內容':['學習內容','單元','unit'], '題型':['題型','type'], '選項':['選項','options'], '答對率':['答對率','rate'] };
 
@@ -53,7 +54,7 @@ export function parseRate(s) { s = String(s).replace('%', '').trim(); let n = pa
 
 export function normalize(d) {
   if (Array.isArray(d)) d = { questions: d };
-  const questions = (d.questions || []).map((q, i) => ({ id: String(q.id ?? q['題號'] ?? i + 1), q: q.q ?? q['題目'] ?? '', answer: String(q.answer ?? q['正確答案'] ?? ''), explain: q.explain ?? q['詳解'] ?? '', unit: q.unit ?? q['學習內容'] ?? '未分類', type: q.type ?? q['題型'] ?? '選擇', options: Array.isArray(q.options ?? q['選項']) ? (q.options ?? q['選項']) : String(q.options ?? q['選項'] ?? '').split(/[|｜]/).filter(Boolean), rate: q.rate == null ? null : parseRate(q.rate) }));
+  const questions = (d.questions || []).map((q, i) => ({ id: String(q.id ?? q['題號'] ?? i + 1), q: q.q ?? q['題目'] ?? '', answer: String(q.answer ?? q['正確答案'] ?? ''), explain: q.explain ?? q['詳解'] ?? '', ...normalizeUnit(q.code ?? q.unit ?? q['學習內容']), type: q.type ?? q['題型'] ?? '選擇', options: Array.isArray(q.options ?? q['選項']) ? (q.options ?? q['選項']) : String(q.options ?? q['選項'] ?? '').split(/[|｜]/).filter(Boolean), rate: q.rate == null ? null : parseRate(q.rate) }));
   const results = {};
   const src = d.results || d.students || {};
   if (Array.isArray(src)) for (const s of src) results[String(s.seat ?? s['座號'])] = Object.fromEntries(Object.entries(s.answers || s.correct || {}).map(([k, v]) => [String(k), truthy(v) || v === 1 || v === true ? 1 : 0]));
@@ -72,12 +73,15 @@ export function analyze(data, th = { high: 0.5, mid: 0.3 }) {
   const units = {};
   for (const q of qs) { if (q.err == null) continue; (units[q.unit] ||= { unit: q.unit, sum: 0, n: 0, qids: [] }); units[q.unit].sum += q.err; units[q.unit].n++; units[q.unit].qids.push(q.id); }
   const unitList = Object.values(units).map(u => ({ unit: u.unit, err: u.sum / u.n, qids: u.qids, level: level(u.sum / u.n) })).sort((a, b) => b.err - a.err);
+  const cats = {};
+  for (const q of qs) { if (q.err == null || !q.code) continue; const k = catLabelOf(q.code); (cats[k] ||= { cat: k, sum: 0, n: 0, qids: [] }); cats[k].sum += q.err; cats[k].n++; cats[k].qids.push(q.id); }
+  const catList = Object.values(cats).map(c => ({ cat: c.cat, unit: c.cat, err: c.sum / c.n, qids: c.qids, level: level(c.sum / c.n) })).sort((a, b) => b.err - a.err);
   const total = data.questions.length;
   const perSeat = seats.map(s => { const m = data.results[s]; const wrong = data.questions.filter(q => m[q.id] === 0).map(q => q.id); const answered = data.questions.filter(q => m[q.id] === 0 || m[q.id] === 1).length; return { seat: s, wrong, score: answered ? Math.round(100 * (answered - wrong.length) / answered) : null }; });
   const bins = Array(10).fill(0); for (const p of perSeat) if (p.score != null) bins[Math.min(9, Math.floor(p.score / 10))]++;
   const scores = perSeat.map(p => p.score).filter(v => v != null);
   const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
-  return { questions: qs, sortedQ: [...qs].filter(q => q.err != null).sort((a, b) => b.err - a.err), units: unitList, perSeat, bins, avg, total, seatCount: seats.length };
+  return { questions: qs, sortedQ: [...qs].filter(q => q.err != null).sort((a, b) => b.err - a.err), units: unitList, cats: catList, perSeat, bins, avg, total, seatCount: seats.length };
 }
 
 const pct = x => Math.round(x * 100) + '%';
