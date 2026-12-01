@@ -1,8 +1,15 @@
 # 段考落點分析＋檢討頁
 
-靜態網頁：AI 提示詞、匯入 CSV/JSON、班級學習落點、學生互動檢討頁。資料只存在瀏覽器 localStorage。
+靜態網頁：AI 提示詞、匯入 CSV/JSON、班級學習落點、學生互動檢討頁，加上國文複習海島遊戲。資料只存在瀏覽器 localStorage。
 
-https://cjs1359.github.io/exam-insight/
+| 頁面 | 網址 | 原始檔 |
+|---|---|---|
+| 入口頁（學生／老師） | https://cjs1359.github.io/exam-insight/ | `index.html`、`src/portal*.js` |
+| 老師端：段考落點分析 | https://cjs1359.github.io/exam-insight/teacher/ | `teacher/index.html`、`src/main.js` |
+| 學生端：海島遊戲 | https://cjs1359.github.io/exam-insight/island/ | `public/island/index.html` |
+| 學生檢討頁 | `review.html#d=…`（由老師端產生） | `review.html`、`src/review-*.js` |
+
+入口頁會讀這台裝置的 localStorage，顯示遊戲進度與老師端目前的資料。老師端原本在網站根目錄，現在搬到 `teacher/`；舊的檢討頁連結（`review.html#d=…`）網址不變，仍可使用。`e2e.py` 請改傳 `…/teacher/` 網址。
 
 ## 國文海島遊戲（學生端）
 

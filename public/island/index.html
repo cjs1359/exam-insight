@@ -154,6 +154,7 @@ svg.fogged .isle{filter:grayscale(1);opacity:.55}
 .qhead .x{margin-left:auto;border:0;background:var(--paper-2);width:36px;height:36px;border-radius:50%;font-size:20px;line-height:1}
 .qbody{overflow-y:auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(28px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));flex:1}
 .chip.unit{background:var(--ok-bg);color:var(--ok)}
+.homelink{text-align:center;margin:8px 0 28px;font-size:14px}.homelink a{color:var(--muted)}
 .scode{margin-top:24px;background:var(--paper-2);border-radius:12px;padding:12px 14px}
 .scode h3{margin:0 0 4px;font-size:16px}.scode .hint{margin:0 0 8px}
 .scode input{width:4.5em;font:inherit;padding:6px 8px;border:1px solid rgba(0,0,0,.2);border-radius:8px}
@@ -1887,7 +1888,7 @@ function renderMap(){
       ${landmarkSVG(r.key,{...st,locked:!open})}
       <span class="tag"><span class="r">第${r.id}回・${esc(r.county)}</span><span class="s">${open?esc(r.name):"？？？"}</span>${p}</span></button>`;
   });
-  app.innerHTML=h+`</div></div>`;
+  app.innerHTML=h+`</div></div><p class="homelink"><a href="../">← 回到入口頁（學生／老師）</a></p>`;
   app.querySelectorAll(".node").forEach(b=>b.onclick=()=>go({name:"isle",i:+b.dataset.i}));
 }
 
