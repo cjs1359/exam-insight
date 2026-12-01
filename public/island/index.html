@@ -1331,6 +1331,24 @@ Object.assign(ROUNDS[19],{questions:R20Q,groups:R20G,lessons:"鄒忌諷齊王納
 Object.assign(ROUNDS[20],{questions:R21Q,groups:R21G,lessons:"第一～六冊全範圍複習（一）"});
 Object.assign(ROUNDS[21],{questions:R22Q,groups:R22G,lessons:"第一～六冊全範圍複習（二）"});
 const UNLOCK=20;
+/* ---------- 補強島：exam-insight 依學生錯題產生的連結（#boost=…） ---------- */
+let BOOST=null;
+const RV=()=>view.i==="b"?BOOST:ROUNDS[view.i], NX=()=>view.i==="b"?null:ROUNDS[view.i+1];
+function decodeBoost(h){h=h.replace(/-/g,"+").replace(/_/g,"/");const s=atob(h);return JSON.parse(new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0))))}
+function buildBoost(raw){
+  const p=decodeBoost(raw),groups={},qs=[],secName={},keys=[];let n=0;
+  (p.g||[]).slice(0,3).forEach((g,gi)=>{const sec=SECS[gi];secName[sec]=g.l;(g.i||[]).forEach(it=>{let q;
+    if(Array.isArray(it)){const R=ROUNDS[it[0]-1],src=R&&R.questions&&R.questions.find(x=>x.n===it[1]);if(!src)return;
+      q={...src,from:`第${it[0]}回第${it[1]}題`};keys.push(R.key);if(src.g){const k=it[0]+"-"+src.g;groups[k]=R.groups[src.g];q.g=k}}
+    else{if(!it||!/^[A-D]$/.test(it.a)||!Array.isArray(it.o))return;q={q:String(it.q||""),o:it.o.slice(0,4).map(String),a:it.a,e:String(it.e||""),u:it.u}}
+    q.n=++n;q.sec=sec;qs.push(q)})});
+  if(!qs.length)throw new Error("empty");
+  let h=0;for(const c of raw)h=(h*31+c.charCodeAt(0))>>>0;
+  return{id:1000+h%8999,boost:true,seat:p.s||"",key:keys[0]||"penghu",county:"補強島",name:p.s?`${p.s} 號專屬`:"專屬練習",book:"補強",range:"",note:"",
+    blurb:"這座島的題目是依你考卷上的錯題挑的：先訂正自己錯的題目，再練同一個學習內容的其他題。",
+    lessons:`${p.t?p.t+"・":""}弱點：${(p.g||[]).slice(0,3).map(g=>g.l).join("、")}`,questions:qs,groups,secName}
+}
+const secLabelOf=(r,s)=>(r.secName&&r.secName[s])||s;
 const LEVELS=[[30,"A++"],[29,"A+"],[28,"A"],[25,"B++"],[21,"B+"],[13,"B"],[0,"C（待加強）"]];
 const pts=n=>n<=22?3:(n<=26?4:3);
 
@@ -1409,8 +1427,8 @@ function heroCardHTML(){const H=HERO_ST(),p=lvProgress(H.exp);
    <div class="expbar" role="progressbar" aria-valuenow="${Math.round(p.pct)}" aria-valuemin="0" aria-valuemax="100" aria-label="經驗值"><i style="width:${p.pct}%"></i></div>
    <div class="hc-sub">${p.L>=30?"已達最高等級・狀元及第！":`EXP ${H.exp}・再 ${p.need} 升級`}<span>討伐 ${killsTotal()}/66・最高 ${H.best||0} 連擊</span></div></div></div>`}
 
-function foesHTML(r){return `<div class="foes">${SECS.map(s=>{const f=foeOf(r,s),h=foeHP(r,s),dead=h.hp===0;
-  return `<button type="button" class="foe ${dead?"dead":""} f${f.idx}" data-sec="${s}"><span class="fs">${sprSVG(f.k)}</span><span class="fr">${f.rank}・${s}</span><span class="fn">${f.nm}</span>
+function foesHTML(r){return `<div class="foes">${SECS.filter(s=>r.questions.some(q=>q.sec===s)).map(s=>{const f=foeOf(r,s),h=foeHP(r,s),dead=h.hp===0;
+  return `<button type="button" class="foe ${dead?"dead":""} f${f.idx}" data-sec="${s}"><span class="fs">${sprSVG(f.k)}</span><span class="fr">${f.rank}・${esc(secLabelOf(r,s))}</span><span class="fn">${f.nm}</span>
    <span class="hpbar"><i style="width:${h.hp/h.max*100}%"></i></span><span class="ht">${dead?"已討伐！":`HP ${h.hp} / ${h.max}`}</span></button>`}).join("")}</div>`}
 
 function battleHTML(r,q){const f=foeOf(r,q.sec),h=foeHP(r,q.sec),H=HERO_ST(),L=lvOf(H.exp),hearts=heartsOf(r);
@@ -1831,15 +1849,17 @@ const builtCount=()=>ROUNDS.filter(r=>r.questions&&answered(r.id)===r.questions.
 function rangeText(r){return r.book==="複習"?`${r.range}總複習`:`${r.book} ${r.range}`}
 
 function renderBar(){
-  if(view.name==="isle"){const r=ROUNDS[view.i];
-    bar.innerHTML=`<button class="back" id="back" type="button">← 返航</button><h1>第${r.id}回</h1><div class="sum">${esc(r.county)}<br>${esc(rangeText(r))}</div>${muteBtn()}`;
+  if(view.name==="isle"){const r=RV();
+    bar.innerHTML=r.boost?`<button class="back" id="back" type="button">← 返航</button><h1>補強島</h1><div class="sum">${esc(r.seat?r.seat+" 號":"")}<br>依錯題產生</div>${muteBtn()}`
+      :`<button class="back" id="back" type="button">← 返航</button><h1>第${r.id}回</h1><div class="sum">${esc(r.county)}<br>${esc(rangeText(r))}</div>${muteBtn()}`;
     document.getElementById("back").onclick=()=>go({name:"map"});
   }else if(view.name==="dex"){
     bar.innerHTML=`<button class="back" id="back" type="button">← 回海圖</button><h1>景點圖鑑</h1><div class="sum">已收集 <b>${builtCount()}</b> / 22</div>${muteBtn()}`;
     document.getElementById("back").onclick=()=>go({name:"map"});
   }else{
-    bar.innerHTML=`<h1 class="brand">金安雙向國文複習海島遊戲</h1><button class="back dexbtn" id="dex" type="button">景點圖鑑 ${builtCount()}/22</button>${muteBtn()}`;
+    bar.innerHTML=`<h1 class="brand">金安雙向國文複習海島遊戲</h1>${BOOST?`<button class="back dexbtn" id="toBoost" type="button">補強島</button>`:""}<button class="back dexbtn" id="dex" type="button">景點圖鑑 ${builtCount()}/22</button>${muteBtn()}`;
     document.getElementById("dex").onclick=()=>go({name:"dex"});
+    if(BOOST)document.getElementById("toBoost").onclick=()=>go({name:"isle",i:"b"});
   }
   bindMute();
 }
@@ -1881,37 +1901,38 @@ function renderDex(){
 }
 
 function renderIsle(fresh=false){
-  const r=ROUNDS[view.i],st=rs(r.id),Q=r.questions,nx=ROUNDS[view.i+1];
+  const r=RV(),st=rs(r.id),Q=r.questions,nx=NX();
   const c=okCount(r.id),a=answered(r.id),fo=firstOkCount(r.id),ls=lmState(r);
   const wrong=Q.filter(q=>st.q[q.n]&&!st.q[q.n].ok).length;
-  const secs=[["基礎演練","1～20 題・每題 3 分"],["會考實力","21～26 題・22 題 3 分，其餘 4 分"],["題組","27～32 題・每題 3 分"]];
+  const secs=r.boost?SECS.map(s=>[s,""]):[["基礎演練","1～20 題・每題 3 分"],["會考實力","21～26 題・22 題 3 分，其餘 4 分"],["題組","27～32 題・每題 3 分"]];
   let h=`<div class="hero wrap">${landmarkSVG(r.key,{...ls,fresh})}</div>
   <div class="sheetcard"><div class="wrap">
    <h2 class="isle-title">${esc(r.county)}・${esc(r.name)}</h2>
-   <p class="lessons">第${r.id}回｜${esc(rangeText(r))}（${esc(r.note)}）<br>${esc(r.lessons||"")}</p>
+   <p class="lessons">${r.boost?esc(r.lessons):`第${r.id}回｜${esc(rangeText(r))}（${esc(r.note)}）<br>${esc(r.lessons||"")}`}</p>
    <div class="stats">
     <div class="stat"><div class="k">建造進度</div><div class="v">${a}<small> / ${Q.length} 題已作答</small></div>
       <div class="track"><i style="width:${a/Q.length*100}%"></i></div>
       <div class="hint">${ls.done?(ls.perfect?"全部答對，插上金旗！":"完工！錯題都訂正完可換金旗"):"每作答一題，地標往上蓋一層"}</div></div>
-    <div class="stat"><div class="k">本回成績（第一次作答）</div><div class="v">${scoreOf(r.id)}<small> 分</small>${ls.done?`<span class="level">${levelOf(fo)}</span>`:""}</div>
+    <div class="stat"><div class="k">本回成績（第一次作答）</div><div class="v">${scoreOf(r.id)}<small> 分</small>${ls.done&&!r.boost?`<span class="level">${levelOf(fo)}</span>`:""}</div>
       <div class="hint">${ls.done?`首答對 ${fo} 題・分數寫在旗子上`:`全部答完後，分數會寫在旗子上`}</div></div>
    </div>
    ${foesHTML(r)}
    ${nx?`<p class="unlock ${c>=UNLOCK?"got":""}">${c>=UNLOCK?`已解鎖第${nx.id}回・${esc(nx.county)}`:`答對 ${c} / ${UNLOCK} 題，可解鎖第${nx.id}回・${esc(nx.county)}`}</p>`:""}
-   ${ls.done?`<p class="blurb"><b>景點小檔案</b>${esc(r.blurb)}</p>`:""}
+   ${r.boost?`<p class="blurb"><b>關於補強島</b>${esc(r.blurb)}</p>`:ls.done?`<p class="blurb"><b>景點小檔案</b>${esc(r.blurb)}</p>`:""}
    <div class="actions">
     <button class="btn" id="goNext" type="button" ${ls.done?"disabled":""}>${a===0?"開始作答":"繼續作答"}</button>
     <button class="btn alt" id="goBottle" type="button" ${wrong?"":"disabled"}>漂流瓶・錯題 ${wrong}</button>
    </div>`;
   for(const[s,sub]of secs){
-    h+=`<div class="sec"><h3>${s}<span>${sub}</span></h3><div class="buoys">`;
+    if(!Q.some(q=>q.sec===s))continue;
+    h+=`<div class="sec"><h3>${esc(secLabelOf(r,s))}<span>${sub}</span></h3><div class="buoys">`;
     for(const q of Q.filter(q=>q.sec===s)){const x=st.q[q.n];const cls=!x?"":x.firstOk?"ok":x.ok?"fix":"bad";
       h+=`<button type="button" class="buoy ${cls}" data-n="${q.n}" aria-label="第${q.n}題${!x?"未作答":x.ok?"答對":"答錯"}">${q.n}</button>`}
     h+=`</div></div>`;
   }
   h+=`<div class="legend"><span><i></i>未作答</span><span><i class="l-ok"></i>一次答對</span><span><i class="l-fix"></i>訂正後答對</span><span><i class="l-bad"></i>答錯・在漂流瓶裡</span></div>
-   <div class="scode"><h3>交給老師的成績代碼</h3><p class="hint">填好座號後按「產生成績代碼」，再把代碼貼到老師指定的地方（例如 Google Classroom）。代碼裡只有座號和每題第一次作答的對錯，沒有姓名。</p>
-    <label>座號 <input id="seat" inputmode="numeric" maxlength="3" value="${esc(S.seat||"")}" aria-label="座號"></label> <button class="btn" id="mkCode" type="button">產生成績代碼</button><div id="codeOut" aria-live="polite"></div></div>
+   ${r.boost?"":`<div class="scode"><h3>交給老師的成績代碼</h3><p class="hint">填好座號後按「產生成績代碼」，再把代碼貼到老師指定的地方（例如 Google Classroom）。代碼裡只有座號和每題第一次作答的對錯，沒有姓名。</p>
+    <label>座號 <input id="seat" inputmode="numeric" maxlength="3" value="${esc(S.seat||"")}" aria-label="座號"></label> <button class="btn" id="mkCode" type="button">產生成績代碼</button><div id="codeOut" aria-live="polite"></div></div>`}
    <div class="reset" id="reset"><button type="button" id="rs1">重新開始本島</button></div></div></div>`;
   app.innerHTML=h;
   app.querySelectorAll(".buoy").forEach(b=>b.onclick=()=>openQ(+b.dataset.n,"seq"));
@@ -1920,20 +1941,20 @@ function renderIsle(fresh=false){
     if(u)openQ(u.n,"seq");else if(w)openQ(w.n,"bottle");else toast(`${foeOf(r,s).nm}已經被打倒了！`)});
   document.getElementById("goNext").onclick=()=>{const n=nextUnanswered(0);if(n)openQ(n,"seq")};
   document.getElementById("goBottle").onclick=()=>{const n=nextWrong(0);if(n)openQ(n,"bottle")};
-  document.getElementById("mkCode").onclick=()=>{const seat=document.getElementById("seat").value.trim().replace(/[０-９]/g,d=>String.fromCharCode(d.charCodeAt(0)-65248));const out=document.getElementById("codeOut");
+  if(!r.boost)document.getElementById("mkCode").onclick=()=>{const seat=document.getElementById("seat").value.trim().replace(/[０-９]/g,d=>String.fromCharCode(d.charCodeAt(0)-65248));const out=document.getElementById("codeOut");
     if(!/^\d{1,3}$/.test(seat)||+seat===0){out.innerHTML=`<p class="hint">請先填座號（數字）。</p>`;return}
     S.seat=String(+seat);save();document.getElementById("seat").value=S.seat;const code=scoreCode(r.id,S.seat,marksOf(r)),left=Q.length-a;
     out.innerHTML=`<code id="codeTxt">${code}</code><button class="btn alt" id="cpCode" type="button">複製代碼</button>${left?`<p class="hint">還有 ${left} 題沒作答，全部答完再交會比較完整。</p>`:""}`;
     document.getElementById("cpCode").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>toast("已複製成績代碼"),()=>toast("請長按代碼自行複製"))}};
   document.getElementById("rs1").onclick=()=>{
-    document.getElementById("reset").innerHTML=`<div class="confirm">清除第${r.id}回的所有作答紀錄，地標回到空地？<button class="btn" id="rsY" type="button">清除</button><button class="btn alt" id="rsN" type="button">取消</button></div>`;
+    document.getElementById("reset").innerHTML=`<div class="confirm">清除${r.boost?"補強島":`第${r.id}回`}的所有作答紀錄，地標回到空地？<button class="btn" id="rsY" type="button">清除</button><button class="btn alt" id="rsN" type="button">取消</button></div>`;
     document.getElementById("rsY").onclick=()=>{S.r[r.id]={q:{}};save();renderAll();toast("已清除，地標回到空地")};
     document.getElementById("rsN").onclick=()=>renderIsle();
   };
 }
-function nextUnanswered(after){const r=ROUNDS[view.i],st=rs(r.id),Q=r.questions;
+function nextUnanswered(after){const r=RV(),st=rs(r.id),Q=r.questions;
   return (Q.find(q=>q.n>after&&!st.q[q.n])||Q.find(q=>!st.q[q.n])||{}).n}
-function nextWrong(after){const r=ROUNDS[view.i],st=rs(r.id),Q=r.questions;const w=q=>st.q[q.n]&&!st.q[q.n].ok;
+function nextWrong(after){const r=RV(),st=rs(r.id),Q=r.questions;const w=q=>st.q[q.n]&&!st.q[q.n].ok;
   return (Q.find(q=>q.n>after&&w(q))||Q.find(w)||{}).n}
 
 /* ---------- question sheet ---------- */
@@ -1943,7 +1964,7 @@ let glossOn=false;
 function openQ(n,mode){cur={n,mode,retry:false};drawQ();}
 function closeQ(){qroot.innerHTML="";cur=null;document.body.style.overflow="";afterChange();}
 function drawQ(){
-  const r=ROUNDS[view.i],st=rs(r.id),q=r.questions.find(x=>x.n===cur.n),rec=st.q[q.n];
+  const r=RV(),st=rs(r.id),q=r.questions.find(x=>x.n===cur.n),rec=st.q[q.n];
   const answeredNow=rec&&(rec.ok||cur.done);
   const showRetryNote=rec&&!rec.ok&&!cur.done;
   let fig="";
@@ -1969,7 +1990,7 @@ function drawQ(){
     const head=good?(cur.done?(rec.firstOk?"答對了！":"訂正成功！"):(rec.firstOk?"這題你一次就答對":"這題已訂正")):`正確答案是 (${q.a})`;
     fb=`<div class="feedback ${good?"good":"bad"}"><b>${head}</b><div class="why">${fmt(q.e)}</div></div>`;
   }
-  const secLabel=q.sec+"・"+pts(q.n)+" 分";
+  const secLabel=r.boost?esc(secLabelOf(r,q.sec))+(q.from?"・"+q.from:""):q.sec+"・"+pts(q.n)+" 分";
   if(!document.getElementById("qlayer")){qroot.innerHTML=`<div class="qlayer" id="qlayer"><div class="qsheet" id="qsheet" role="dialog" aria-modal="true" aria-labelledby="qno"></div></div>`;
     document.getElementById("qlayer").onclick=e=>{if(e.target.id==="qlayer")closeQ()}}
   document.getElementById("qsheet").innerHTML=`
@@ -2003,7 +2024,7 @@ function drawQ(){
   if(cur.fx)requestAnimationFrame(()=>playFx(r,q));
 }
 function choose(q,l){
-  const r=ROUNDS[view.i],st=rs(r.id);
+  const r=RV(),st=rs(r.id);
   cur.hpFrom=foeHP(r,q.sec).hp;cur.heartFrom=heartsOf(r);
   const rec=st.q[q.n]||(st.q[q.n]={});
   const firstTime=rec.first==null;
@@ -2018,9 +2039,9 @@ function choose(q,l){
 /* ---------- transitions ---------- */
 function afterChange(){
   if(view.name!=="isle"){renderAll();return}
-  const r=ROUNDS[view.i],st=rs(r.id),Q=r.questions,a=answered(r.id),c=okCount(r.id),nx=ROUNDS[view.i+1];
+  const r=RV(),st=rs(r.id),Q=r.questions,a=answered(r.id),c=okCount(r.id),nx=NX();
   let fresh=false;const msgs=[];
-  if(a===Q.length&&!st.doneSeen){st.doneSeen=true;fresh=true;const g=award(`${r.id}-done`,50);msgs.push(`第${r.id}回完工！${r.county}・${r.name}收進圖鑑${g?`（EXP +${g}）`:""}`)}
+  if(a===Q.length&&!st.doneSeen){st.doneSeen=true;fresh=true;const g=award(`${r.id}-done`,50);msgs.push(r.boost?`補強島題目都做完了！${g?`EXP +${g}`:""}`:`第${r.id}回完工！${r.county}・${r.name}收進圖鑑${g?`（EXP +${g}）`:""}`)}
   if(c===Q.length&&!st.perfSeen){st.perfSeen=true;fresh=true;const g=award(`${r.id}-perfect`,100);msgs.push(`三隻怪物全數討伐，換上金旗！${g?`EXP +${g}`:""}`)}
   if(nx&&c>=UNLOCK&&!st.unlockSeen){st.unlockSeen=true;msgs.push(`答對 ${UNLOCK} 題！第${nx.id}回・${nx.county}的霧散開了`)}
   save();renderBar();renderIsle(fresh);
@@ -2029,6 +2050,7 @@ function afterChange(){
 function go(v){view=v;renderAll();window.scrollTo(0,0)}
 function renderAll(){renderBar();if(view.name==="map")renderMap();else if(view.name==="dex")renderDex();else renderIsle()}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&cur)closeQ()});
+{const m=location.hash.match(/^#boost=([\w-]+)/);if(m){try{BOOST=buildBoost(m[1]);view={name:"isle",i:"b"}}catch(e){setTimeout(()=>toast("補強島連結無法讀取，請向老師再要一次"),300)}}}
 renderAll();
 </script>
 

@@ -3,6 +3,9 @@ import { demoData } from './demo.js';
 import { AI_PROMPT, PHOTO_TIPS } from './prompt.js';
 import { CURRICULUM, labelOf, normalizeUnit } from './curriculum.js';
 import { buildFromCodes } from './island-import.js';
+import { boostPayload, boostURL } from './boost.js';
+const loadBank = () => import('./island-bank.json').then(m => m.default);
+let lastBoost = null;
 import reviewJS from './review-core.js?raw';
 import reviewCSS from './review.css?raw';
 
@@ -14,7 +17,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const pct = x => x == null ? '—' : Math.round(x * 100) + '%';
 const download = (name, text, type = 'text/csv') => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([type === 'text/csv' ? '\uFEFF' + text : text], { type: type + ';charset=utf-8' })); a.download = name; a.click(); };
 let flash = '';
-function setData(d, m) { S.data = d; save(); flash = m; }
+function setData(d, m) { S.data = d; save(); flash = m; lastBoost = null; }
 
 const tabs = document.querySelectorAll('#tabs button');
 tabs.forEach(b => b.onclick = () => { S.tab = b.dataset.t; save(); render(); });
@@ -68,7 +71,10 @@ function s3() {
   ${a.cats.length ? `<div class="card"><h2>108 課綱學習內容類別錯誤率</h2>${bars(a.cats, c => c.cat)}</div>` : ''}
   <div class="card"><h2>各題錯誤率（由高到低）</h2>${bars(a.sortedQ, q => `第 ${q.id} 題・${q.unit}`)}</div>
   <div class="card sugg"><h2>教學建議（依資料自動產生）</h2>${sg.length ? `<ol>${sg.map(s => `<li><span class="u">${esc(s.unit)}</span> ${badge(s.level)}<ul><li>${esc(s.grasp)}</li><li>${esc(s.adjust)}</li><li>${esc(s.plan)}</li></ul></li>`).join('')}</ol>` : '<p>所有學習內容錯誤率都低於門檻，全班表現良好！</p>'}</div>
-  ${a.seatCount ? `<div class="card"><h2>各座號錯題</h2><div class="seat">${a.perSeat.map(p => `<div><b>${esc(p.seat)} 號</b>｜${p.score ?? '—'} 分<br>${p.wrong.length ? '錯：' + p.wrong.map(esc).join('、') : '全對 🎉'}</div>`).join('')}</div></div>` : ''}`;
+  ${a.seatCount ? `<div class="card"><h2>各座號錯題</h2>
+  <p class="noprint legend">🏝 每位學生都可以有一座自己的補強島：挑出他錯最多的 3 個學習內容，每個學習內容一隻怪物，先訂正自己的錯題，再練海島遊戲題庫裡同一個學習內容的題目。<button class="btn alt" data-act="boostAll">⬇ 下載全班補強島連結 CSV</button></p>
+  ${lastBoost ? `<div class="noprint msg">${esc(lastBoost.seat)} 號的補強島連結已複製：<div class="linkbox">${esc(lastBoost.url)}</div><a class="btn alt" href="${esc(lastBoost.url)}" target="_blank">開啟預覽</a></div>` : ''}
+  <div class="seat">${a.perSeat.map(p => `<div><b>${esc(p.seat)} 號</b>｜${p.score ?? '—'} 分<br>${p.wrong.length ? '錯：' + p.wrong.map(esc).join('、') + `<br><button class="btn alt noprint" data-act="boost" data-seat="${esc(p.seat)}">🏝 補強島連結</button>` : '全對 🎉'}</div>`).join('')}</div></div>` : ''}`;
 }
 function reviewURL() { return new URL('review.html', location.href).href.split('#')[0] + '#d=' + encodePayload(reviewPayload(S.data)); }
 function s4() {
@@ -92,6 +98,18 @@ const ACT = {
       setData(r.data, `${r.merged ? '已加入' : '已匯入'} ${r.added} 份成績代碼：${r.data.title}，目前共 ${Object.keys(r.data.results).length} 位座號。${r.bad.length ? `⚠ 另有 ${r.bad.length} 個代碼看不懂或抄錯：${r.bad.join('、')}` : ''}`);
     } catch (e) { flash = '⚠ 匯入失敗：' + e.message; }
     render();
+  },
+  async boost(e, el) {
+    const p = boostPayload(S.data, el.dataset.seat, await loadBank());
+    if (!p) { lastBoost = null; alert('這位學生的錯題沒有可以放進遊戲的選擇題。'); return; }
+    lastBoost = { seat: el.dataset.seat, url: boostURL(location.href, p) };
+    navigator.clipboard?.writeText(lastBoost.url).catch(() => {}); render();
+  },
+  async boostAll() {
+    const bank = await loadBank(), a = analyze(S.data, S.th);
+    const rows = [['座號', '分數', '錯題數', '補強的學習內容', '補強島連結']];
+    for (const s of a.perSeat) { const p = boostPayload(S.data, s.seat, bank); rows.push([s.seat, s.score ?? '', s.wrong.length, p ? p.g.map(g => g.l).join('、') : '', p ? boostURL(location.href, p) : '']); }
+    download(`${S.data.title || '段考'}_補強島連結.csv`, rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n'));
   },
   export() { download('段考資料.csv', toCSV(S.data)); },
   clear() { if (confirm('確定清除這台裝置上的段考資料？（無法復原，建議先匯出 CSV）')) { S.data = null; save(); render(); } },
