@@ -2,6 +2,7 @@ import { parseInput, analyze, suggestions, toCSV, reviewPayload, encodePayload, 
 import { demoData } from './demo.js';
 import { AI_PROMPT, PHOTO_TIPS } from './prompt.js';
 import { CURRICULUM, labelOf, normalizeUnit } from './curriculum.js';
+import { buildFromCodes } from './island-import.js';
 import reviewJS from './review-core.js?raw';
 import reviewCSS from './review.css?raw';
 
@@ -38,6 +39,9 @@ function s2() {
   return `<div class="card"><h2>匯入 AI 結果</h2>${msg()}<textarea id="paste" placeholder="把 AI 輸出的 CSV 或 JSON 貼在這裡（有沒有 \`\`\` 都可以）"></textarea>
   <button class="btn" data-act="paste">匯入貼上的資料</button><label class="btn alt">📂 上傳 CSV<input type="file" accept=".csv,.txt,.json" hidden data-act="file"></label>
   <button class="btn alt" data-act="demo">載入範例</button><button class="btn alt" data-act="tpl">⬇ CSV 範本</button>${d ? '<button class="btn alt" data-act="export">⬇ 匯出目前資料 CSV</button><button class="btn warn" data-act="clear">清除這台裝置上的資料</button>' : ''}</div>
+  <div class="card"><h2>🏝 匯入海島遊戲成績代碼</h2><p>學生在<a href="island/" target="_blank">海島遊戲</a>每座島的下方填座號、按「產生成績代碼」，把代碼交給你。把收到的代碼全部貼進來（一行一個，夾雜其他文字也可以），就會自動帶入該回 32 題的題目、答案、詳解與 108 課綱學習內容。</p>
+  <textarea id="codes" placeholder="例如：GW1-3-12-11010111…-K7"></textarea><button class="btn" data-act="codes">匯入成績代碼</button>
+  <p class="legend">一次只貼同一回的代碼。之後再貼同一回的代碼會加進目前資料，同一座號以新的為準；貼別回的代碼會換成新的一份資料。成績以學生第一次作答為準。</p></div>
   <div class="card"><h2>手動編輯題目 ${d && d.title ? '｜' + esc(d.title) : ''}</h2><p class="legend">「學習內容」可直接選 108 課綱國語文學習內容（輸入代碼如 Ab-Ⅳ-1 也會自動辨識）。沒有個別學生資料時，可直接填「答對率」（例如 65%）。有座號資料時，答對率會自動計算。</p>
   <p>測驗名稱：<input id="title" data-act="title" value="${esc(d?.title || '')}" style="width:320px"></p>
   <div style="overflow:auto"><table><tr><th>題號</th><th>題目</th><th>正確答案</th><th>詳解</th><th>學習內容</th><th>題型</th><th>選項（| 分隔）</th><th>答對率</th><th></th></tr>
@@ -80,6 +84,15 @@ const ACT = {
   tpl() { download('段考資料範本.csv', [...HEAD, '座號1', '座號2', '座號3'].join(',') + '\n1,"題目文字",A,"詳解",聲調,選擇,"A. 選項一|B. 選項二",,1,0,1\n2,"是非題",O,"詳解",語詞,是非,,,1,1,0\n'); },
   paste() { try { const d = parseInput(document.getElementById('paste').value); if (!d.questions.length) throw new Error('沒有讀到題目'); setData(d, `匯入成功：${d.questions.length} 題、${Object.keys(d.results).length} 位座號。`); } catch (e) { flash = '⚠ 匯入失敗：' + e.message; } render(); },
   file(e) { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = parseInput(t); setData(d, `已匯入 ${f.name}：${d.questions.length} 題。`); } catch (er) { flash = '⚠ ' + er.message; } render(); }); },
+  async codes() {
+    const text = document.getElementById('codes').value;
+    try {
+      const bank = (await import('./island-bank.json')).default;
+      const r = buildFromCodes(text, bank, S.data);
+      setData(r.data, `${r.merged ? '已加入' : '已匯入'} ${r.added} 份成績代碼：${r.data.title}，目前共 ${Object.keys(r.data.results).length} 位座號。${r.bad.length ? `⚠ 另有 ${r.bad.length} 個代碼看不懂或抄錯：${r.bad.join('、')}` : ''}`);
+    } catch (e) { flash = '⚠ 匯入失敗：' + e.message; }
+    render();
+  },
   export() { download('段考資料.csv', toCSV(S.data)); },
   clear() { if (confirm('確定清除這台裝置上的段考資料？（無法復原，建議先匯出 CSV）')) { S.data = null; save(); render(); } },
   title(e) { S.data ||= { title: '', questions: [], results: {} }; S.data.title = e.target.value; save(); },
