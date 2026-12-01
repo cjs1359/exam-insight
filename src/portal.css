@@ -1,0 +1,23 @@
+.portal-top{padding-bottom:14px}
+.portal{max-width:980px}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.door{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:0 2px 6px #0000000a;transition:transform .15s,box-shadow .15s;position:relative}
+.door:hover,.door:focus-visible{transform:translateY(-2px);box-shadow:0 6px 16px #0000001a}
+.door .who{position:absolute;top:16px;right:18px;font-size:13px;font-weight:700;padding:2px 10px;border-radius:10px}
+.door.student{border-top:5px solid #3a9bd5}.door.student .who{background:#e3f1fb;color:#1f6c99}
+.door.teacher{border-top:5px solid var(--jade)}.door.teacher .who{background:var(--jade2);color:#1f5e50}
+.door .ico{font-size:40px;line-height:1}
+.door b{font-size:20px;color:#1f5e50}
+.door .desc{font-size:14px;color:#5b6b60;flex:1}
+.door .status{font-size:13px;color:#1f5e50;background:#f3f8f5;border-radius:8px;padding:4px 10px;align-self:flex-start}
+.door .status:empty{display:none}
+.door .go{font-weight:700;color:var(--jade);margin-top:4px}
+.door.student .go{color:#1f6c99}
+.flow ol{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0;margin:0;list-style:none;counter-reset:f}
+.flow li{background:#fbf9f3;border:1px solid var(--line);border-radius:12px;padding:12px 14px;counter-increment:f;font-size:14px}
+.flow li b{display:block;color:#1f5e50;margin-bottom:4px}.flow li b::before{content:counter(f) "．";color:var(--jade)}
+.flow li span{color:#5b6b60}
+.foot{text-align:center}
+@media (max-width:760px){.doors{grid-template-columns:1fr}.flow ol{grid-template-columns:1fr 1fr}.top{padding:16px 18px 10px}main{padding:16px}}
+@media (max-width:440px){.flow ol{grid-template-columns:1fr}}
+.foot a{color:var(--jade)}

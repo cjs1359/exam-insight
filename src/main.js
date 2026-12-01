@@ -6,6 +6,8 @@ import { buildFromCodes } from './island-import.js';
 import { boostPayload, boostURL } from './boost.js';
 const loadBank = () => import('./island-bank.json').then(m => m.default);
 let lastBoost = null;
+// 網站根目錄（入口頁所在），老師端在 teacher/ 底下
+const SITE = new URL(import.meta.env.BASE_URL, location.href).href;
 import reviewJS from './review-core.js?raw';
 import reviewCSS from './review.css?raw';
 
@@ -42,7 +44,7 @@ function s2() {
   return `<div class="card"><h2>匯入 AI 結果</h2>${msg()}<textarea id="paste" placeholder="把 AI 輸出的 CSV 或 JSON 貼在這裡（有沒有 \`\`\` 都可以）"></textarea>
   <button class="btn" data-act="paste">匯入貼上的資料</button><label class="btn alt">📂 上傳 CSV<input type="file" accept=".csv,.txt,.json" hidden data-act="file"></label>
   <button class="btn alt" data-act="demo">載入範例</button><button class="btn alt" data-act="tpl">⬇ CSV 範本</button>${d ? '<button class="btn alt" data-act="export">⬇ 匯出目前資料 CSV</button><button class="btn warn" data-act="clear">清除這台裝置上的資料</button>' : ''}</div>
-  <div class="card"><h2>🏝 匯入海島遊戲成績代碼</h2><p>學生在<a href="island/" target="_blank">海島遊戲</a>每座島的下方填座號、按「產生成績代碼」，把代碼交給你。把收到的代碼全部貼進來（一行一個，夾雜其他文字也可以），就會自動帶入該回 32 題的題目、答案、詳解與 108 課綱學習內容。</p>
+  <div class="card"><h2>🏝 匯入海島遊戲成績代碼</h2><p>學生在<a href="${SITE}island/" target="_blank">海島遊戲</a>每座島的下方填座號、按「產生成績代碼」，把代碼交給你。把收到的代碼全部貼進來（一行一個，夾雜其他文字也可以），就會自動帶入該回 32 題的題目、答案、詳解與 108 課綱學習內容。</p>
   <textarea id="codes" placeholder="例如：GW1-3-12-11010111…-K7"></textarea><button class="btn" data-act="codes">匯入成績代碼</button>
   <p class="legend">一次只貼同一回的代碼。之後再貼同一回的代碼會加進目前資料，同一座號以新的為準；貼別回的代碼會換成新的一份資料。成績以學生第一次作答為準。</p></div>
   <div class="card"><h2>手動編輯題目 ${d && d.title ? '｜' + esc(d.title) : ''}</h2><p class="legend">「學習內容」可直接選 108 課綱國語文學習內容（輸入代碼如 Ab-Ⅳ-1 也會自動辨識）。沒有個別學生資料時，可直接填「答對率」（例如 65%）。有座號資料時，答對率會自動計算。</p>
@@ -76,7 +78,7 @@ function s3() {
   ${lastBoost ? `<div class="noprint msg">${esc(lastBoost.seat)} 號的補強島連結已複製：<div class="linkbox">${esc(lastBoost.url)}</div><a class="btn alt" href="${esc(lastBoost.url)}" target="_blank">開啟預覽</a></div>` : ''}
   <div class="seat">${a.perSeat.map(p => `<div><b>${esc(p.seat)} 號</b>｜${p.score ?? '—'} 分<br>${p.wrong.length ? '錯：' + p.wrong.map(esc).join('、') + `<br><button class="btn alt noprint" data-act="boost" data-seat="${esc(p.seat)}">🏝 補強島連結</button>` : '全對 🎉'}</div>`).join('')}</div></div>` : ''}`;
 }
-function reviewURL() { return new URL('review.html', location.href).href.split('#')[0] + '#d=' + encodePayload(reviewPayload(S.data)); }
+function reviewURL() { return new URL('review.html', SITE).href.split('#')[0] + '#d=' + encodePayload(reviewPayload(S.data)); }
 function s4() {
   if (!S.data) return needData();
   const u = reviewURL();
@@ -102,13 +104,13 @@ const ACT = {
   async boost(e, el) {
     const p = boostPayload(S.data, el.dataset.seat, await loadBank());
     if (!p) { lastBoost = null; alert('這位學生的錯題沒有可以放進遊戲的選擇題。'); return; }
-    lastBoost = { seat: el.dataset.seat, url: boostURL(location.href, p) };
+    lastBoost = { seat: el.dataset.seat, url: boostURL(SITE, p) };
     navigator.clipboard?.writeText(lastBoost.url).catch(() => {}); render();
   },
   async boostAll() {
     const bank = await loadBank(), a = analyze(S.data, S.th);
     const rows = [['座號', '分數', '錯題數', '補強的學習內容', '補強島連結']];
-    for (const s of a.perSeat) { const p = boostPayload(S.data, s.seat, bank); rows.push([s.seat, s.score ?? '', s.wrong.length, p ? p.g.map(g => g.l).join('、') : '', p ? boostURL(location.href, p) : '']); }
+    for (const s of a.perSeat) { const p = boostPayload(S.data, s.seat, bank); rows.push([s.seat, s.score ?? '', s.wrong.length, p ? p.g.map(g => g.l).join('、') : '', p ? boostURL(SITE, p) : '']); }
     download(`${S.data.title || '段考'}_補強島連結.csv`, rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n'));
   },
   export() { download('段考資料.csv', toCSV(S.data)); },

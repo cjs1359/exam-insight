@@ -1,6 +1,32 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>段考落點分析＋檢討頁</title><link rel="stylesheet" href="/src/style.css"></head><body>
-<header class="top"><h1>段考落點分析＋檢討頁</h1><p class="sub">掃描／拍照 → AI 分析 → 班級學習落點 → 學生互動檢討。資料只存在這台裝置的瀏覽器，不上傳任何伺服器。</p>
-<p class="sub"><a href="island/">🏝 學生端：金安雙向國文複習海島遊戲</a></p>
-<nav id="tabs"><button data-t="s1" class="on">① 拍照＋AI 提示詞</button><button data-t="s2">② 匯入資料</button><button data-t="s3">③ 班級學習落點</button><button data-t="s4">④ 學生檢討頁</button></nav></header>
-<main id="app"></main><script type="module" src="/src/main.js"></script></body></html>
+<title>國文複習海島＋段考落點分析</title><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/portal.css"></head><body>
+<header class="top portal-top"><h1>國文複習海島＋段考落點分析</h1>
+<p class="sub">學生在海島遊戲複習國文，老師用段考落點分析找出弱點，再發給每位學生一座專屬補強島。所有資料只存在各自裝置的瀏覽器，不上傳任何伺服器。</p></header>
+<main class="portal">
+ <div class="doors">
+  <a class="door student" href="island/">
+   <span class="who">學生</span><span class="ico" aria-hidden="true">🏝</span>
+   <b>金安雙向國文複習海島遊戲</b>
+   <span class="desc">22 回卷子＝22 座縣市地標。作答蓋地標、打怪、收集圖鑑，錯題放進漂流瓶訂正。</span>
+   <span class="status" id="stuStatus"></span>
+   <span class="go">進入海島 →</span>
+  </a>
+  <a class="door teacher" href="teacher/">
+   <span class="who">老師</span><span class="ico" aria-hidden="true">📊</span>
+   <b>段考落點分析＋檢討頁</b>
+   <span class="desc">匯入成績（學生的成績代碼或 AI 讀卷結果），看各題與 108 課綱學習內容的錯誤率，產生檢討頁與補強島連結。</span>
+   <span class="status" id="tchStatus"></span>
+   <span class="go">進入分析 →</span>
+  </a>
+ </div>
+ <section class="card flow"><h2>兩邊怎麼一起用</h2>
+  <ol>
+   <li><b>學生打島</b><span>在海島遊戲完成一回卷子，島的下方填座號、按「產生成績代碼」，把代碼交給老師。</span></li>
+   <li><b>老師貼代碼</b><span>到老師端「② 匯入資料」貼上全班代碼，題目、答案、詳解和課綱代碼會自動帶入。</span></li>
+   <li><b>看弱點</b><span>「③ 班級學習落點」顯示各題、各學習內容、各課綱類別的錯誤率與教學建議。</span></li>
+   <li><b>發補強島</b><span>每位學生都能拿到一個連結，打開就是依自己錯題產生的補強島：三隻怪物守著他最弱的三個學習內容。</span></li>
+  </ol>
+ </section>
+ <p class="legend foot">學習內容依教育部《十二年國民基本教育課程綱要・國語文》第四學習階段。<a href="https://github.com/cjs1359/exam-insight">原始碼</a></p>
+</main>
+<script type="module" src="/src/portal.js"></script></body></html>
