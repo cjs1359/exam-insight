@@ -1,6 +1,7 @@
 import { parseInput, analyze, suggestions, toCSV, reviewPayload, encodePayload, HEAD } from './analysis.js';
 import { demoData } from './demo.js';
 import { AI_PROMPT, PHOTO_TIPS } from './prompt.js';
+import { CURRICULUM, labelOf, normalizeUnit } from './curriculum.js';
 import reviewJS from './review-core.js?raw';
 import reviewCSS from './review.css?raw';
 
@@ -37,13 +38,14 @@ function s2() {
   return `<div class="card"><h2>匯入 AI 結果</h2>${msg()}<textarea id="paste" placeholder="把 AI 輸出的 CSV 或 JSON 貼在這裡（有沒有 \`\`\` 都可以）"></textarea>
   <button class="btn" data-act="paste">匯入貼上的資料</button><label class="btn alt">📂 上傳 CSV<input type="file" accept=".csv,.txt,.json" hidden data-act="file"></label>
   <button class="btn alt" data-act="demo">載入範例</button><button class="btn alt" data-act="tpl">⬇ CSV 範本</button>${d ? '<button class="btn alt" data-act="export">⬇ 匯出目前資料 CSV</button><button class="btn warn" data-act="clear">清除這台裝置上的資料</button>' : ''}</div>
-  <div class="card"><h2>手動編輯題目 ${d && d.title ? '｜' + esc(d.title) : ''}</h2><p class="legend">沒有個別學生資料時，可直接填「答對率」（例如 65%）。有座號資料時，答對率會自動計算。</p>
+  <div class="card"><h2>手動編輯題目 ${d && d.title ? '｜' + esc(d.title) : ''}</h2><p class="legend">「學習內容」可直接選 108 課綱國語文學習內容（輸入代碼如 Ab-Ⅳ-1 也會自動辨識）。沒有個別學生資料時，可直接填「答對率」（例如 65%）。有座號資料時，答對率會自動計算。</p>
   <p>測驗名稱：<input id="title" data-act="title" value="${esc(d?.title || '')}" style="width:320px"></p>
   <div style="overflow:auto"><table><tr><th>題號</th><th>題目</th><th>正確答案</th><th>詳解</th><th>學習內容</th><th>題型</th><th>選項（| 分隔）</th><th>答對率</th><th></th></tr>
-  ${(d?.questions || []).map((q, i) => `<tr>${['id', 'q', 'answer', 'explain', 'unit'].map(k => `<td><input data-act="cell" data-i="${i}" data-k="${k}" value="${esc(q[k])}"></td>`).join('')}
+  ${(d?.questions || []).map((q, i) => `<tr>${['id', 'q', 'answer', 'explain', 'unit'].map(k => `<td><input data-act="cell" data-i="${i}" data-k="${k}" value="${esc(q[k])}"${k === 'unit' ? ' list="units"' : ''}></td>`).join('')}
   <td><select data-act="cell" data-i="${i}" data-k="type">${['選擇', '是非', '填充'].map(t => `<option ${q.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
   <td><input data-act="cell" data-i="${i}" data-k="options" value="${esc(q.options.join('|'))}"></td><td><input data-act="cell" data-i="${i}" data-k="rate" value="${q.rate == null ? '' : Math.round(q.rate * 100) + '%'}" style="width:60px"></td>
   <td><button class="btn alt" data-act="del" data-i="${i}">✕</button></td></tr>`).join('')}</table></div>
+  <datalist id="units">${CURRICULUM.map(c => `<option value="${esc(labelOf(c.code))}">`).join('')}</datalist>
   <button class="btn" data-act="add">＋ 新增題目</button> ${d ? `<span class="legend">共 ${d.questions.length} 題、${Object.keys(d.results).length} 位座號資料</span>` : ''}</div>`;
 }
 function bars(items, labelFn) {
@@ -59,6 +61,7 @@ function s3() {
   <p class="legend">${badge('high')} ≥ ${pct(S.th.high)}　${badge('mid')} ${pct(S.th.mid)}–${pct(S.th.high)}　${badge('low')} &lt; ${pct(S.th.mid)}（錯誤率）</p></div>
   <div class="grid2"><div class="card"><h2>各學習內容錯誤率</h2>${bars(a.units, u => u.unit)}</div>
   <div class="card"><h2>分數分布</h2>${a.seatCount ? `<div class="hist">${a.bins.map(n => `<div>${n || ''}<span class="b" style="height:${n / max * 120}px"></span></div>`).join('')}</div><div class="histlab">${a.bins.map((_, i) => `<span>${i * 10}${i === 9 ? '+' : ''}</span>`).join('')}</div>` : '<p class="legend">只有答對率資料，沒有個別分數。</p>'}</div></div>
+  ${a.cats.length ? `<div class="card"><h2>108 課綱學習內容類別錯誤率</h2>${bars(a.cats, c => c.cat)}</div>` : ''}
   <div class="card"><h2>各題錯誤率（由高到低）</h2>${bars(a.sortedQ, q => `第 ${q.id} 題・${q.unit}`)}</div>
   <div class="card sugg"><h2>教學建議（依資料自動產生）</h2>${sg.length ? `<ol>${sg.map(s => `<li><span class="u">${esc(s.unit)}</span> ${badge(s.level)}<ul><li>${esc(s.grasp)}</li><li>${esc(s.adjust)}</li><li>${esc(s.plan)}</li></ul></li>`).join('')}</ol>` : '<p>所有學習內容錯誤率都低於門檻，全班表現良好！</p>'}</div>
   ${a.seatCount ? `<div class="card"><h2>各座號錯題</h2><div class="seat">${a.perSeat.map(p => `<div><b>${esc(p.seat)} 號</b>｜${p.score ?? '—'} 分<br>${p.wrong.length ? '錯：' + p.wrong.map(esc).join('、') : '全對 🎉'}</div>`).join('')}</div></div>` : ''}`;
@@ -80,7 +83,7 @@ const ACT = {
   export() { download('段考資料.csv', toCSV(S.data)); },
   clear() { if (confirm('確定清除這台裝置上的段考資料？（無法復原，建議先匯出 CSV）')) { S.data = null; save(); render(); } },
   title(e) { S.data ||= { title: '', questions: [], results: {} }; S.data.title = e.target.value; save(); },
-  cell(e, el) { const q = S.data.questions[+el.dataset.i], k = el.dataset.k, v = e.target.value; if (k === 'options') q.options = v.split(/[|｜]/).map(s => s.trim()).filter(Boolean); else if (k === 'rate') { const n = parseFloat(v); q.rate = isNaN(n) ? null : Math.max(0, Math.min(1, n > 1 ? n / 100 : n)); } else if (k === 'id') { for (const r of Object.values(S.data.results)) if (q.id in r) { r[v] = r[q.id]; delete r[q.id]; } q.id = v; } else q[k] = v; save(); },
+  cell(e, el) { const q = S.data.questions[+el.dataset.i], k = el.dataset.k, v = e.target.value; if (k === 'options') q.options = v.split(/[|｜]/).map(s => s.trim()).filter(Boolean); else if (k === 'rate') { const n = parseFloat(v); q.rate = isNaN(n) ? null : Math.max(0, Math.min(1, n > 1 ? n / 100 : n)); } else if (k === 'id') { for (const r of Object.values(S.data.results)) if (q.id in r) { r[v] = r[q.id]; delete r[q.id]; } q.id = v; } else if (k === 'unit') Object.assign(q, normalizeUnit(v)); else q[k] = v; save(); },
   add() { S.data ||= { title: '', questions: [], results: {} }; S.data.questions.push({ id: String(S.data.questions.length + 1), q: '', answer: '', explain: '', unit: '未分類', type: '選擇', options: [], rate: null }); save(); render(); },
   del(e, el) { S.data.questions.splice(+el.dataset.i, 1); save(); render(); },
   th(e, el) { S.th[el.dataset.k] = Math.max(0, Math.min(100, +e.target.value || 0)) / 100; save(); render(); },
